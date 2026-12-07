@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://ve.dolarapi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#128c7e">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png?v=2">
@@ -90,7 +92,7 @@
       </select>
     </label>
     <button id="btn-buy-pro" class="primary">Solicitar Pro por WhatsApp</button>
-    <label>Código de activación <input id="pro-code" inputmode="numeric" placeholder="8 dígitos"></label>
+    <label>Código de activación <input id="pro-code" autocomplete="off" spellcheck="false" placeholder="Pega tu código (AAAAMMDD-...)"></label>
     <button id="btn-activate">Activar</button>
     <button id="btn-export">Exportar respaldo</button>
     <p class="muted"><a href="legal.html">Términos y privacidad</a></p>
@@ -129,7 +131,7 @@
   <textarea id="send-text" rows="8"></textarea>
   <div class="row">
     <button id="send-cancel">Cerrar</button>
-    <a id="send-link" class="btn primary" target="_blank" rel="noopener">Abrir WhatsApp</a>
+    <a id="send-link" class="btn primary" target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
   </div>
 </dialog>
 

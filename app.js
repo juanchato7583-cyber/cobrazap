@@ -1,12 +1,20 @@
-const FREE_DEBTS = 5, FREE_SENDS = 10, OWNER_WA = '34691465432', CODE_SALT = 'cz-9f3a71b2e4';
-function cyrb53(s) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+const FREE_DEBTS = 5, FREE_SENDS = 10, OWNER_WA = '34691465432';
+const PUBKEY = {"kty":"EC","x":"Dkb5kR6gg_ThSdXaD15MQudiInX5sfr4rPqjR-BSKHI","y":"-0TtoHPSFUeSCFpNsUNAGRz06_ziQE8LP-GIZPOPAIs","crv":"P-256"};
+// Código Pro = AAAAMMDD-firma ECDSA P-256 de "ID|AAAAMMDD". Solo la clave pública va en la app.
+async function verifyCode(code, device) {
+  const m = /^(\d{8})-([A-Za-z0-9_-]{86})$/.exec(code.trim());
+  if (!m) return null;
+  const exp = m[1], iso = exp.slice(0, 4) + '-' + exp.slice(4, 6) + '-' + exp.slice(6);
+  if (isNaN(new Date(iso + 'T12:00:00')) || iso < new Date().toISOString().slice(0, 10)) return null;
+  if (new Date(iso + 'T12:00:00') - Date.now() > 370 * 864e5) return null;
+  try {
+    const b = atob(m[2].replace(/-/g, '+').replace(/_/g, '/'));
+    const sig = Uint8Array.from(b, c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('jwk', PUBKEY, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, sig, new TextEncoder().encode(device + '|' + exp));
+    return ok ? iso : null;
+  } catch { return null; }
 }
-const proCode = (device, month) => String(cyrb53(CODE_SALT + device + month) % 100000000).padStart(8, '0');
 const TEMPLATES = {
   amable: 'Hola {cliente} 👋, te escribe {negocio}. Un recordatorio amable: tienes pendiente {monto} por {concepto}, con vencimiento {vence}.\n\nPuedes pagar por:\n{pago}\n\n¡Gracias!',
   firme: 'Hola {cliente}, de {negocio}. Tu pago de {monto} por {concepto} venció el {vence}. Por favor regularízalo hoy.\n\nDatos de pago:\n{pago}',
@@ -17,14 +25,24 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem('cz_' + k)
 const save = (k, v) => localStorage.setItem('cz_' + k, JSON.stringify(v));
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let debts = load('debts', []);
-let prices = load('prices', []);
-let costs = load('costs', []);
+const arr = v => Array.isArray(v) ? v : [];
+const num = v => Number.isFinite(Number(v)) ? Number(v) : 0;
+const isoDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '';
+let debts = arr(load('debts', [])).filter(d => d && typeof d === 'object').map(d => ({
+  ...d, id: String(d.id ?? '').replace(/[^\w-]/g, ''), client: String(d.client ?? ''), phone: String(d.phone ?? ''), concept: String(d.concept ?? ''),
+  amount: num(d.amount), paidAmount: num(d.paidAmount), sent: num(d.sent), cur: d.cur === 'Bs' ? 'Bs' : 'USD',
+  due: isoDay(d.due) || new Date().toISOString().slice(0, 10), promise: isoDay(d.promise),
+  payments: arr(d.payments).map(p => ({ date: isoDay(p?.date), amount: num(p?.amount) }))
+}));
+let prices = arr(load('prices', [])).map(p => ({ name: String(p?.name ?? ''), usd: num(p?.usd) }));
+let costs = arr(load('costs', [])).map(c => ({ name: String(c?.name ?? ''), val: num(c?.val) }));
 let settings = load('settings', { business: '', pm: '', other: '', cc: '58', tpl: 'amable', tpls: {...TEMPLATES}, rate: 0, pro: false });
 let sends = load('sends', { month: '', n: 0 });
 let editing = null, sending = null;
 if (!settings.deviceId) { settings.deviceId = Array.from(crypto.getRandomValues(new Uint8Array(3)), b => b.toString(16).padStart(2, '0')).join('').toUpperCase(); save('settings', settings); }
-const isPro = () => !!settings.proUntil && settings.proUntil >= new Date().toISOString().slice(0, 10);
+const _open = window.open.bind(window);
+window.open = u => _open(u, '_blank', 'noopener,noreferrer');
+const isPro = () => /^\d{4}-\d{2}-\d{2}$/.test(settings.proUntil || '') && settings.proUntil >= new Date().toISOString().slice(0, 10);
 
 const today = () => new Date().toISOString().slice(0, 10);
 const rate = () => Number(settings.rate) || 0;
@@ -63,7 +81,7 @@ function showHistory(d) {
   $('hist-title').textContent = 'Historial de ' + d.client;
   $('hist-summary').textContent = `Debe ahora: ${fmtUsd(owed)}${rate() ? ' · ' + fmtBs(owed * rate()) : ''} — Ha pagado: ${fmtUsd(paid)}`;
   $('hist-list').innerHTML = all.map(x => {
-    const pays = (x.payments || []).map(p => `${esc(p.date)}: ${p.amount} ${x.cur === 'USD' ? '$' : 'Bs'}`).join(' · ');
+    const pays = (x.payments || []).map(p => `${esc(p.date)}: ${num(p.amount)} ${x.cur === 'USD' ? '$' : 'Bs'}`).join(' · ');
     const lbl = { pending: 'Pendiente', overdue: 'Vencida', paid: 'Pagada' }[status(x)];
     return `<li><div class="top"><b>${esc(x.concept || 'Sin concepto')}</b><b>${x.cur === 'USD' ? fmtUsd(x.amount) : fmtBs(x.amount)}</b></div><div class="meta">vence ${esc(x.due)} · ${lbl}${pays ? '<br>Pagos: ' + pays : ''}</div></li>`;
   }).join('');
@@ -122,8 +140,8 @@ function row(d) {
   const st = status(d);
   const lbl = { pending: 'Pendiente', overdue: 'Vencida', paid: 'Pagada' }[st];
   return `<li><div class="top"><b>${esc(d.client)}</b><b>${esc(money(d))}</b></div>
-  <div class="meta">${esc(d.concept || 'Sin concepto')} · vence ${esc(d.due)} <span class="badge ${st}">${lbl}</span>${d.repeat ? ' 🔁' : ''}${d.promise ? ' · promesa ' + esc(d.promise) : ''}${d.sent ? ' · enviados ' + d.sent : ''}</div>
-  <div class="acts">${d.paid ? '' : `<button data-a="send" data-id="${d.id}">Cobrar</button><button data-a="part" data-id="${d.id}">Abonar</button><button data-a="paid" data-id="${d.id}">Marcar pagada</button><button data-a="edit" data-id="${d.id}">Editar</button>`}<button data-a="hist" data-id="${d.id}">Historial</button><button data-a="del" data-id="${d.id}">Borrar</button></div></li>`;
+  <div class="meta">${esc(d.concept || 'Sin concepto')} · vence ${esc(d.due)} <span class="badge ${st}">${lbl}</span>${d.repeat ? ' 🔁' : ''}${d.promise ? ' · promesa ' + esc(d.promise) : ''}  ${d.sent ? ' · enviados ' + num(d.sent) : ''}</div>
+    <div class="acts">${d.paid ? '' : `<button data-a="send" data-id="${esc(d.id)}">Cobrar</button><button data-a="part" data-id="${esc(d.id)}">Abonar</button><button data-a="paid" data-id="${esc(d.id)}">Marcar pagada</button><button data-a="edit" data-id="${esc(d.id)}">Editar</button>`}<button data-a="hist" data-id="${esc(d.id)}">Historial</button><button data-a="del" data-id="${esc(d.id)}">Borrar</button></div></li>`;
 }
 
 function buildMessage(d) {
@@ -231,7 +249,7 @@ $('btn-share-price').onclick = () => {
 
 function fillSettings() {
   $('s-business').value = settings.business; $('s-pm').value = settings.pm; $('s-other').value = settings.other; $('s-cc').value = settings.cc;
-  $('s-tpl').innerHTML = Object.keys(TEMPLATES).map(k => `<option ${k === settings.tpl ? 'selected' : ''}>${k}</option>`).join('');
+  $('s-tpl').innerHTML = Object.keys(TEMPLATES).map(k => `<option ${k === settings.tpl ? 'selected' : ''}>${esc(k)}</option>`).join('');
   $('s-tpl-text').value = settings.tpls[settings.tpl]; $('rate').value = settings.rate || '';
 }
 $('s-tpl').onchange = () => { settings.tpl = $('s-tpl').value; $('s-tpl-text').value = settings.tpls[settings.tpl]; };
@@ -248,11 +266,15 @@ async function fetchRate(force) {
   if (!force && settings.rateManual) return;
   if (!force && settings.rateCheck === today() && settings.rate) return;
   try {
-    const r = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store' });
+    const r = await fetch('https://ve.dolarapi.com/v1/dolares/oficial', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('http');
     const j = await r.json();
     const v = Number(j.promedio);
-    if (!(v > 0)) throw new Error('tasa inválida');
-    Object.assign(settings, { rate: v, rateManual: false, rateCheck: today(), rateDate: String(j.fechaActualizacion).slice(0, 10) });
+    if (!Number.isFinite(v) || v <= 0 || v >= 1e6) throw new Error('tasa inválida');
+    const prev = Number(settings.rate);
+    if (prev > 0 && !force && Math.abs(v - prev) / prev > 0.3) throw new Error('variación sospechosa');
+    const fd = String(j.fechaActualizacion).slice(0, 10);
+    Object.assign(settings, { rate: v, rateManual: false, rateCheck: today(), rateDate: /^\d{4}-\d{2}-\d{2}$/.test(fd) ? fd : today() });
     save('settings', settings); $('rate').value = v; render(); rateInfo();
     if (force) toast('Tasa BCV actualizada');
   } catch {
@@ -270,17 +292,16 @@ $('btn-buy-pro').onclick = () => {
   const msg = `Hola, quiero activar CobraZap Pro: ${plan}. Mi ID de dispositivo: ${settings.deviceId}. Envíame los datos de pago.`;
   window.open(`https://wa.me/${OWNER_WA}?text=${encodeURIComponent(msg)}`, '_blank');
 };
-$('btn-activate').onclick = () => {
-  const code = $('pro-code').value.replace(/\D/g, '');
-  const month = new Date().toISOString().slice(0, 7);
-  const days = code === proCode(settings.deviceId, month) ? 31 : code === proCode(settings.deviceId, month + 'A') ? 365 : 0;
-  if (!days) return toast('Código inválido o de otro mes');
-  settings.proUntil = new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
+$('btn-activate').onclick = async () => {
+  const until = await verifyCode($('pro-code').value, settings.deviceId);
+  if (!until) return toast('Código inválido, vencido o de otro dispositivo');
+  settings.proUntil = until;
   save('settings', settings); $('pro-code').value = ''; render(); toast('Pro activado hasta ' + settings.proUntil);
 };
 $('btn-export').onclick = () => {
+  const { deviceId, proUntil, ...safeSettings } = settings;
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ debts, prices, costs, settings }, null, 2)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ debts, prices, costs, settings: safeSettings }, null, 2)], { type: 'application/json' }));
   a.download = 'cobrazap-respaldo.json'; a.click();
 };
 
