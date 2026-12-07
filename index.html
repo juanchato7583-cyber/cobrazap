@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://ve.dolarapi.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://ve.dolarapi.com https://cobrazap-pro.cobrazap.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#128c7e">
 <link rel="manifest" href="manifest.json">
@@ -92,8 +92,8 @@
       </select>
     </label>
     <button id="btn-buy-pro" class="primary">Solicitar Pro por WhatsApp</button>
-    <label>Código de activación <input id="pro-code" autocomplete="off" spellcheck="false" placeholder="Pega tu código (AAAAMMDD-...)"></label>
-    <button id="btn-activate">Activar</button>
+    <p class="muted">Después de pagar, te activo el plan y pulsas el botón de abajo.</p>
+    <button id="btn-activate">Verificar activación</button>
     <button id="btn-export">Exportar respaldo</button>
     <p class="muted"><a href="legal.html">Términos y privacidad</a></p>
   </section>

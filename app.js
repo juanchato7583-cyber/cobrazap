@@ -1,20 +1,6 @@
 const FREE_DEBTS = 5, FREE_SENDS = 10, OWNER_WA = '34691465432';
-const PUBKEY = {"kty":"EC","x":"Dkb5kR6gg_ThSdXaD15MQudiInX5sfr4rPqjR-BSKHI","y":"-0TtoHPSFUeSCFpNsUNAGRz06_ziQE8LP-GIZPOPAIs","crv":"P-256"};
-// Código Pro = AAAAMMDD-firma ECDSA P-256 de "ID|AAAAMMDD". Solo la clave pública va en la app.
-async function verifyCode(code, device) {
-  const m = /^(\d{8})-([A-Za-z0-9_-]{86})$/.exec(code.trim());
-  if (!m) return null;
-  const exp = m[1], iso = exp.slice(0, 4) + '-' + exp.slice(4, 6) + '-' + exp.slice(6);
-  if (isNaN(new Date(iso + 'T12:00:00')) || iso < new Date().toISOString().slice(0, 10)) return null;
-  if (new Date(iso + 'T12:00:00') - Date.now() > 370 * 864e5) return null;
-  try {
-    const b = atob(m[2].replace(/-/g, '+').replace(/_/g, '/'));
-    const sig = Uint8Array.from(b, c => c.charCodeAt(0));
-    const key = await crypto.subtle.importKey('jwk', PUBKEY, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    const ok = await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, sig, new TextEncoder().encode(device + '|' + exp));
-    return ok ? iso : null;
-  } catch { return null; }
-}
+const PRO_API = 'https://cobrazap-pro.cobrazap.workers.dev';
+const PRO_GRACE_DAYS = 7;
 const TEMPLATES = {
   amable: 'Hola {cliente} 👋, te escribe {negocio}. Un recordatorio amable: tienes pendiente {monto} por {concepto}, con vencimiento {vence}.\n\nPuedes pagar por:\n{pago}\n\n¡Gracias!',
   firme: 'Hola {cliente}, de {negocio}. Tu pago de {monto} por {concepto} venció el {vence}. Por favor regularízalo hoy.\n\nDatos de pago:\n{pago}',
@@ -292,12 +278,24 @@ $('btn-buy-pro').onclick = () => {
   const msg = `Hola, quiero activar CobraZap Pro: ${plan}. Mi ID de dispositivo: ${settings.deviceId}. Envíame los datos de pago.`;
   window.open(`https://wa.me/${OWNER_WA}?text=${encodeURIComponent(msg)}`, '_blank');
 };
-$('btn-activate').onclick = async () => {
-  const until = await verifyCode($('pro-code').value, settings.deviceId);
-  if (!until) return toast('Código inválido, vencido o de otro dispositivo');
-  settings.proUntil = until;
-  save('settings', settings); $('pro-code').value = ''; render(); toast('Pro activado hasta ' + settings.proUntil);
-};
+// La suscripción Pro la confirma el servidor; sin conexión se respeta la última confirmación por PRO_GRACE_DAYS.
+async function checkPro(manual) {
+  try {
+    const r = await fetch(PRO_API + '/status?d=' + encodeURIComponent(settings.deviceId), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error('http');
+    const j = await r.json();
+    const until = /^\d{4}-\d{2}-\d{2}$/.test(j.until || '') ? j.until : '';
+    settings.proUntil = until; settings.proCheck = today(); save('settings', settings); render();
+    if (manual) toast(isPro() ? 'Pro activo hasta ' + until : 'Aún no hay un plan Pro activo para este dispositivo');
+  } catch {
+    const last = settings.proCheck ? new Date(settings.proCheck + 'T12:00:00') : 0;
+    if (!last || Date.now() - last > PRO_GRACE_DAYS * 864e5) { settings.proUntil = ''; save('settings', settings); render(); }
+    if (manual) toast('No se pudo verificar. Revisa tu conexión');
+  }
+}
+$('btn-activate').onclick = () => checkPro(true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkPro(); });
+checkPro();
 $('btn-export').onclick = () => {
   const { deviceId, proUntil, ...safeSettings } = settings;
   const a = document.createElement('a');
