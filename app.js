@@ -214,7 +214,7 @@ document.addEventListener('click', e => {
   const p = e.target.closest('.rmprice'); if (p) { prices.splice(+p.dataset.p, 1); save('prices', prices); renderPrices(); }
 });
 $('btn-add-cost').onclick = () => {
-  const name = $('c-name').value.trim(), val = parseFloat($('c-val').value);
+  const name = $('c-name').value.trim(), val = parseFloat($('c-val').value.replace(',', '.'));
   if (!name || !(val >= 0)) return toast('Escribe el nombre y el costo');
   costs.push({ name, val }); save('costs', costs); $('c-name').value = ''; $('c-val').value = ''; renderCosts();
 };

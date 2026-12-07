@@ -54,10 +54,10 @@
     <label>Producto o servicio <input id="p-name" placeholder="Ej: Torta de chocolate"></label>
     <h3>Costos por unidad (USD)</h3>
     <ul id="cost-list" class="list"></ul>
+    <input id="c-name" placeholder="Nombre del costo (ej: Harina)" autocomplete="off">
     <div class="row">
-      <input id="c-name" placeholder="Ingrediente / costo">
-      <input id="c-val" type="number" step="0.01" min="0" inputmode="decimal" placeholder="USD">
-      <button id="btn-add-cost">Añadir</button>
+      <input id="c-val" type="text" inputmode="decimal" placeholder="Costo en USD (ej: 1.50)">
+      <button id="btn-add-cost" type="button">Añadir</button>
     </div>
     <label>Ganancia deseada (%) <input id="p-margin" type="number" min="0" max="95" value="40" inputmode="decimal"></label>
     <label>Comisión/gastos extra sobre la venta (%) <input id="p-fee" type="number" min="0" max="50" value="0" inputmode="decimal"></label>
