@@ -22,6 +22,8 @@
 </header>
 
 <main>
+  <div id="rate-warn" class="notice" hidden></div>
+  <div id="backup-warn" class="notice" hidden>💾 Hace más de 7 días que no haces respaldo. Tus datos viven solo en este teléfono: ve a Ajustes → Exportar respaldo.</div>
   <section id="tab-panel" class="tab active">
     <div class="cards">
       <div class="card"><span>Por cobrar</span><b id="sum-pending">$0</b></div>
@@ -63,7 +65,9 @@
     </div>
     <label>Ganancia deseada (%) <input id="p-margin" type="number" min="0" max="95" value="40" inputmode="decimal"></label>
     <label>Comisión/gastos extra sobre la venta (%) <input id="p-fee" type="number" min="0" max="50" value="0" inputmode="decimal"></label>
+    <label class="check"><input id="p-igtf" type="checkbox"> Mostrar precio con IGTF (3 %) si pagan en divisas</label>
     <div class="result" id="price-result"></div>
+    <p class="muted">Precios referenciales; no constituyen factura fiscal. Confirma IVA/IGTF con tu contador.</p>
     <button id="btn-share-price" class="primary">Compartir precio por WhatsApp</button>
     <h3>Lista de precios guardada</h3>
     <ul id="price-list" class="list"></ul>
@@ -95,6 +99,8 @@
     <p class="muted">Después de pagar, te activo el plan y pulsas el botón de abajo.</p>
     <button id="btn-activate">Verificar activación</button>
     <button id="btn-export">Exportar respaldo</button>
+    <button id="btn-import">Restaurar respaldo</button>
+    <input id="file-import" type="file" accept="application/json,.json" hidden>
     <p class="muted"><a href="legal.html">Términos y privacidad</a></p>
   </section>
 </main>
@@ -142,6 +148,7 @@
   <button data-tab="settings">Ajustes</button>
 </nav>
 <div id="toast"></div>
+<script src="money.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

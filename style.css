@@ -39,3 +39,6 @@ dialog::backdrop{background:#0006}
 .empty{text-align:center;color:#5b6f68;padding:20px;background:#fff;border-radius:10px}
 .slogan{display:block;font-size:.7rem;opacity:.9}
 .brand{display:flex;align-items:center;gap:10px}.logo{width:42px;height:42px;border-radius:10px;background:#fff;padding:2px}
+.notice{background:#fff8e1;border-radius:10px;padding:10px;margin:12px 0;font-size:.85rem}
+.notice[hidden]{display:none}
+.check{display:flex;gap:8px;align-items:center;font-size:.85rem}
