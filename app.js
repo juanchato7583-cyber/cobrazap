@@ -150,6 +150,9 @@ function renderNotices() {
   if (stale) $('rate-warn').textContent = '⚠ La tasa tiene más de ' + RATE_STALE_DAYS + ' días sin actualizarse. Pulsa ↻ o escríbela antes de cobrar en Bs.';
   const backupDue = debts.length > 0 && (!settings.lastBackup || daysBetween(settings.lastBackup, today()) >= BACKUP_EVERY_DAYS);
   $('backup-warn').hidden = !backupDue;
+  if (backupDue) $('backup-warn').textContent = settings.lastBackup
+    ? '💾 Hace más de ' + BACKUP_EVERY_DAYS + ' días que no haces respaldo. Tus datos viven solo en este teléfono: ve a Ajustes → Exportar respaldo.'
+    : '💾 Aún no has hecho un respaldo. Tus datos viven solo en este teléfono: ve a Ajustes → Exportar respaldo.';
 }
 function renderWeek() {
   const w = weekStats(), r = rate();
